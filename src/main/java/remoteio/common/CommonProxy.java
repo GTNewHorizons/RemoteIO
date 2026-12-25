@@ -5,12 +5,17 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.Container;
 import net.minecraft.item.ItemStack;
+import net.minecraft.network.play.server.S23PacketBlockChange;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.World;
+import net.minecraftforge.event.ForgeEventFactory;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent.Action;
 
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
+import cpw.mods.fml.common.eventhandler.Event;
 import remoteio.common.core.handler.ContainerHandler;
 import remoteio.common.network.ServerProxyPlayer;
 
@@ -34,6 +39,14 @@ public class CommonProxy {
     public void activateBlock(World world, int x, int y, int z, EntityPlayer entityPlayer, int side, float fx, float fy,
             float fz) {
         EntityPlayerMP entityPlayerMP = (EntityPlayerMP) entityPlayer;
+        if (!mayActivate(world, x, y, z, entityPlayer, side)) {
+            // The client has already clicked its own copy of the block
+            if (entityPlayerMP.playerNetServerHandler != null && world.blockExists(x, y, z)) {
+                entityPlayerMP.playerNetServerHandler.sendPacket(new S23PacketBlockChange(x, y, z, world));
+            }
+            return;
+        }
+
         Container container = entityPlayer.openContainer;
         ServerProxyPlayer proxyPlayer = new ServerProxyPlayer(entityPlayerMP);
 
@@ -43,6 +56,7 @@ public class CommonProxy {
         proxyPlayer.inventoryContainer = entityPlayerMP.inventoryContainer;
         proxyPlayer.openContainer = entityPlayerMP.openContainer;
         proxyPlayer.worldObj = entityPlayerMP.worldObj;
+        proxyPlayer.copyLocationAndAnglesFrom(entityPlayerMP);
 
         Block block = proxyPlayer.worldObj.getBlock(x, y, z);
         if (block != null) {
@@ -52,9 +66,24 @@ public class CommonProxy {
         entityPlayerMP.theItemInWorldManager.thisPlayerMP = entityPlayerMP;
         if (container != proxyPlayer.openContainer) {
             entityPlayerMP.openContainer = proxyPlayer.openContainer;
+
+            String name = entityPlayerMP.getCommandSenderName();
+            ServerProxyPlayer opener = ContainerHandler.INSTANCE.remotePlayers.get(name);
+            // If the block was another remote one, the window belongs to the player made there
+            if (opener == null || opener.openContainer != proxyPlayer.openContainer) {
+                proxyPlayer.setTarget(x, y, z);
+                ContainerHandler.INSTANCE.remotePlayers.put(name, proxyPlayer);
+            }
+        }
+    }
+
+    private static boolean mayActivate(World world, int x, int y, int z, EntityPlayer entityPlayer, int side) {
+        if (!world.canMineBlock(entityPlayer, x, y, z)) {
+            return false;
         }
 
-        ContainerHandler.INSTANCE.containerWhitelist
-                .put(entityPlayerMP.getCommandSenderName(), entityPlayerMP.openContainer);
+        PlayerInteractEvent event = ForgeEventFactory
+                .onPlayerInteract(entityPlayer, Action.RIGHT_CLICK_BLOCK, x, y, z, side, world);
+        return !event.isCanceled() && event.useBlock != Event.Result.DENY;
     }
 }
