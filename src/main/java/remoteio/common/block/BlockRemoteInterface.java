@@ -15,7 +15,6 @@ import net.minecraft.util.Vec3;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
 
-import cpw.mods.fml.client.FMLClientHandler;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -48,8 +47,10 @@ public class BlockRemoteInterface extends BlockIOCore {
 
         TileRemoteInterface tile = (TileRemoteInterface) world.getTileEntity(x, y, z);
 
-        if (tile.remotePosition != null && !player.isSneaking() && tile.hasUpgradeChip(UpgradeType.REMOTE_ACCESS)) {
-            DimensionalCoords there = tile.remotePosition;
+        DimensionalCoords there = !player.isSneaking() && tile.hasUpgradeChip(UpgradeType.REMOTE_ACCESS)
+                ? tile.getLocalTarget()
+                : null;
+        if (there != null) {
             RemoteIO.proxy.activateBlock(
                     world,
                     there.x,
@@ -68,12 +69,10 @@ public class BlockRemoteInterface extends BlockIOCore {
     @Override
     public float getBlockHardness(World world, int x, int y, int z) {
         TileRemoteInterface tile = (TileRemoteInterface) world.getTileEntity(x, y, z);
-        if (tile != null && tile.remotePosition != null && tile.hasUpgradeChip(UpgradeType.REMOTE_CAMO)) {
-            return tile.remotePosition.getBlock().getBlockHardness(
-                    tile.remotePosition.getWorld(),
-                    tile.remotePosition.x,
-                    tile.remotePosition.y,
-                    tile.remotePosition.z);
+        DimensionalCoords there = tile != null && tile.hasUpgradeChip(UpgradeType.REMOTE_CAMO) ? tile.getTarget()
+                : null;
+        if (there != null) {
+            return there.getBlock().getBlockHardness(there.getWorld(), there.x, there.y, there.z);
         } else {
             return super.getBlockHardness(world, x, y, z);
         }
@@ -85,13 +84,9 @@ public class BlockRemoteInterface extends BlockIOCore {
         if (tile != null && !world.isRemote) {
             tile.updateAEConnection();
         }
-        if (tile != null && tile.remotePosition != null && tile.hasTransferChip(TransferType.REDSTONE)) {
-            tile.remotePosition.getBlock().onNeighborBlockChange(
-                    tile.remotePosition.getWorld(),
-                    tile.remotePosition.x,
-                    tile.remotePosition.y,
-                    tile.remotePosition.z,
-                    block);
+        DimensionalCoords there = tile != null && tile.hasTransferChip(TransferType.REDSTONE) ? tile.getTarget() : null;
+        if (there != null) {
+            there.getBlock().onNeighborBlockChange(there.getWorld(), there.x, there.y, there.z, block);
             tile.markForUpdate();
         } else {
             super.onNeighborBlockChange(world, x, y, z, block);
@@ -102,8 +97,10 @@ public class BlockRemoteInterface extends BlockIOCore {
     @Override
     public ItemStack getPickBlock(MovingObjectPosition target, World world, int x, int y, int z) {
         TileRemoteInterface tile = (TileRemoteInterface) world.getTileEntity(x, y, z);
-        if (tile != null && tile.remotePosition != null && tile.hasUpgradeChip(UpgradeType.REMOTE_CAMO)) {
-            return new ItemStack(tile.remotePosition.getBlock());
+        DimensionalCoords there = tile != null && tile.hasUpgradeChip(UpgradeType.REMOTE_CAMO) ? tile.getTarget()
+                : null;
+        if (there != null) {
+            return new ItemStack(there.getBlock());
         } else {
             return super.getPickBlock(target, world, x, y, z);
         }
@@ -112,8 +109,10 @@ public class BlockRemoteInterface extends BlockIOCore {
     @Override
     public int getDamageValue(World world, int x, int y, int z) {
         TileRemoteInterface tile = (TileRemoteInterface) world.getTileEntity(x, y, z);
-        if (tile != null && tile.remotePosition != null && tile.hasUpgradeChip(UpgradeType.REMOTE_CAMO)) {
-            return tile.remotePosition.getMeta();
+        DimensionalCoords there = tile != null && tile.hasUpgradeChip(UpgradeType.REMOTE_CAMO) ? tile.getTarget()
+                : null;
+        if (there != null) {
+            return there.getMeta();
         } else {
             return super.getDamageValue(world, x, y, z);
         }
@@ -128,8 +127,9 @@ public class BlockRemoteInterface extends BlockIOCore {
     public int getComparatorInputOverride(World world, int x, int y, int z, int side) {
         if (!world.isRemote) {
             TileRemoteInterface tile = (TileRemoteInterface) world.getTileEntity(x, y, z);
-            if (tile != null && tile.hasTransferChip(TransferType.REDSTONE) && tile.remotePosition != null) {
-                DimensionalCoords there = tile.remotePosition;
+            DimensionalCoords there = tile != null && tile.hasTransferChip(TransferType.REDSTONE) ? tile.getTarget()
+                    : null;
+            if (there != null) {
                 Block remote = there.getBlock();
 
                 if (remote.hasComparatorInputOverride()) {
@@ -154,8 +154,9 @@ public class BlockRemoteInterface extends BlockIOCore {
     public int isProvidingWeakPower(IBlockAccess world, int x, int y, int z, int side) {
         if (FMLCommonHandler.instance().getEffectiveSide().isServer()) {
             TileRemoteInterface tile = (TileRemoteInterface) world.getTileEntity(x, y, z);
-            if (tile != null && tile.hasTransferChip(TransferType.REDSTONE) && tile.remotePosition != null) {
-                DimensionalCoords there = tile.remotePosition;
+            DimensionalCoords there = tile != null && tile.hasTransferChip(TransferType.REDSTONE) ? tile.getTarget()
+                    : null;
+            if (there != null) {
                 Block remote = there.getBlock();
 
                 if (remote.canProvidePower()) {
@@ -175,8 +176,9 @@ public class BlockRemoteInterface extends BlockIOCore {
     public int isProvidingStrongPower(IBlockAccess world, int x, int y, int z, int side) {
         if (FMLCommonHandler.instance().getEffectiveSide().isServer()) {
             TileRemoteInterface tile = (TileRemoteInterface) world.getTileEntity(x, y, z);
-            if (tile != null && tile.hasTransferChip(TransferType.REDSTONE) && tile.remotePosition != null) {
-                DimensionalCoords there = tile.remotePosition;
+            DimensionalCoords there = tile != null && tile.hasTransferChip(TransferType.REDSTONE) ? tile.getTarget()
+                    : null;
+            if (there != null) {
                 Block remote = there.getBlock();
 
                 if (remote.canProvidePower()) {
@@ -203,8 +205,10 @@ public class BlockRemoteInterface extends BlockIOCore {
     public MovingObjectPosition collisionRayTrace(World world, int x, int y, int z, Vec3 start, Vec3 end) {
         TileRemoteInterface tile = (TileRemoteInterface) world.getTileEntity(x, y, z);
 
-        if (tile != null && tile.visualState == VisualState.CAMOUFLAGE_REMOTE && tile.remotePosition != null) {
-            DimensionalCoords there = tile.remotePosition;
+        DimensionalCoords there = tile != null && tile.visualState == VisualState.CAMOUFLAGE_REMOTE
+                ? tile.getLocalTarget()
+                : null;
+        if (there != null) {
             Block remote = there.getBlock(world);
 
             int offsetX = there.x - x;
@@ -238,8 +242,10 @@ public class BlockRemoteInterface extends BlockIOCore {
     public AxisAlignedBB getSelectedBoundingBoxFromPool(World world, int x, int y, int z) {
         TileRemoteInterface tile = (TileRemoteInterface) world.getTileEntity(x, y, z);
 
-        if (tile != null && tile.visualState == VisualState.CAMOUFLAGE_REMOTE && tile.remotePosition != null) {
-            DimensionalCoords there = tile.remotePosition;
+        DimensionalCoords there = tile != null && tile.visualState == VisualState.CAMOUFLAGE_REMOTE
+                ? tile.getLocalTarget()
+                : null;
+        if (there != null) {
             Block remote = there.getBlock(world);
 
             int offsetX = there.x - x;
@@ -283,8 +289,10 @@ public class BlockRemoteInterface extends BlockIOCore {
             Entity entity) {
         TileRemoteInterface tile = (TileRemoteInterface) world.getTileEntity(x, y, z);
 
-        if (tile != null && tile.visualState == VisualState.CAMOUFLAGE_REMOTE && tile.remotePosition != null) {
-            DimensionalCoords there = tile.remotePosition;
+        DimensionalCoords there = tile != null && tile.visualState == VisualState.CAMOUFLAGE_REMOTE
+                ? tile.getLocalTarget()
+                : null;
+        if (there != null) {
             Block remote = there.getBlock(world);
 
             int offsetX = there.x - x;
@@ -329,16 +337,17 @@ public class BlockRemoteInterface extends BlockIOCore {
     @Override
     public IIcon getIcon(IBlockAccess world, int x, int y, int z, int side) {
         TileRemoteInterface tileRemoteInterface = (TileRemoteInterface) world.getTileEntity(x, y, z);
-        if (tileRemoteInterface.remotePosition != null
-                && tileRemoteInterface.remotePosition.inWorld(FMLClientHandler.instance().getWorldClient())
-                && tileRemoteInterface.hasUpgradeChip(UpgradeType.REMOTE_CAMO)) {
-            Block block = tileRemoteInterface.remotePosition.getBlock();
+        DimensionalCoords there = tileRemoteInterface.hasUpgradeChip(UpgradeType.REMOTE_CAMO)
+                ? tileRemoteInterface.getLocalTarget()
+                : null;
+        if (there != null) {
+            Block block = there.getBlock();
             if (block.getRenderType() == 0) {
                 return block.getIcon(
                         world,
-                        tileRemoteInterface.remotePosition.x,
-                        tileRemoteInterface.remotePosition.y,
-                        tileRemoteInterface.remotePosition.z,
+                        there.x,
+                        there.y,
+                        there.z,
                         RotationHelper.getRotatedSide(0, tileRemoteInterface.rotationY, 0, side));
             }
         }
