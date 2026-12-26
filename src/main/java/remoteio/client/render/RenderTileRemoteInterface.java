@@ -24,10 +24,9 @@ import remoteio.common.tile.TileRemoteInterface;
 public class RenderTileRemoteInterface extends TileEntitySpecialRenderer {
 
     public void renderRemoteInterfaceAt(TileRemoteInterface tile, double x, double y, double z, float partial) {
-        if (tile.remotePosition != null && tile.remotePosition.inWorld(tile.getWorldObj())
-                && tile.visualState.isCamouflage()) {
+        DimensionalCoords there = tile.visualState.isCamouflage() ? tile.getLocalTarget() : null;
+        if (there != null) {
             WorldClient worldClient = FMLClientHandler.instance().getWorldClient();
-            DimensionalCoords there = tile.remotePosition;
 
             Minecraft.getMinecraft().getTextureManager().bindTexture(TextureMap.locationBlocksTexture);
 
@@ -42,12 +41,10 @@ public class RenderTileRemoteInterface extends TileEntitySpecialRenderer {
 
             if (remoteTile != null) {
                 try {
-                    TileEntityRendererDispatcher.instance
-                            .renderTileEntityAt(tile.remotePosition.getTileEntity(worldClient), 0, 0, 0, partial);
+                    TileEntityRendererDispatcher.instance.renderTileEntityAt(remoteTile, 0, 0, 0, partial);
                 } catch (Exception ex) {
                     FMLLog.warning(
-                            "Failed to render "
-                                    + tile.remotePosition.getTileEntity(worldClient).getClass().getSimpleName()
+                            "Failed to render " + remoteTile.getClass().getSimpleName()
                                     + ". Reason: "
                                     + ex.getLocalizedMessage());
 

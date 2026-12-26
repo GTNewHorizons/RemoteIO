@@ -10,6 +10,7 @@ import net.minecraftforge.client.ForgeHooksClient;
 import cpw.mods.fml.client.registry.ISimpleBlockRenderingHandler;
 import remoteio.common.block.BlockRemoteInterface;
 import remoteio.common.block.core.BlockIOCore;
+import remoteio.common.lib.DimensionalCoords;
 import remoteio.common.lib.VisualState;
 import remoteio.common.tile.TileRemoteInterface;
 
@@ -50,18 +51,16 @@ public class RenderBlockRemoteInterface implements ISimpleBlockRenderingHandler 
             RenderBlocks renderer) {
         TileRemoteInterface tile = (TileRemoteInterface) world.getTileEntity(x, y, z);
         if (tile != null) {
-            if (tile.remotePosition == null || !tile.remotePosition.inWorld(tile.getWorldObj())
-                    || tile.visualState != VisualState.CAMOUFLAGE_REMOTE) {
+            DimensionalCoords there = tile.visualState == VisualState.CAMOUFLAGE_REMOTE ? tile.getLocalTarget() : null;
+            if (there == null) {
                 renderer.renderStandardBlock(block, x, y, z);
             } else {
-                if (tile.remotePosition != null && tile.remotePosition.inWorld(tile.getWorldObj())) {
-                    Block remoteBlock = tile.remotePosition.getBlock();
-                    if (remoteBlock.getRenderType() == 0) {
-                        renderer.renderStandardBlock(block, x, y, z);
-                    } else {
-                        if (remoteBlock.canRenderInPass(ForgeHooksClient.getWorldRenderPass())) {
-                            renderer.renderBlockByRenderType(remoteBlock, x, y, z);
-                        }
+                Block remoteBlock = there.getBlock();
+                if (remoteBlock.getRenderType() == 0) {
+                    renderer.renderStandardBlock(block, x, y, z);
+                } else {
+                    if (remoteBlock.canRenderInPass(ForgeHooksClient.getWorldRenderPass())) {
+                        renderer.renderBlockByRenderType(remoteBlock, x, y, z);
                     }
                 }
             }

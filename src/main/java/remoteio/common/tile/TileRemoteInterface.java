@@ -316,6 +316,9 @@ public class TileRemoteInterface extends TileIOCore
             if (!remotePosition.blockExists()) {
                 return VisualState.INACTIVE_BLINK;
             }
+            if (getTarget() == null) {
+                return VisualState.INACTIVE;
+            }
 
             boolean simple = hasUpgradeChip(UpgradeType.SIMPLE_CAMO);
             boolean remote = hasUpgradeChip(UpgradeType.REMOTE_CAMO);
@@ -362,27 +365,45 @@ public class TileRemoteInterface extends TileIOCore
 
     /* END CLIENT UPDATE METHODS */
 
+    /**
+     * The block this is linked to, or null if there is none. Interfaces can't use each other, so a link to one counts
+     * as none.
+     */
+    public DimensionalCoords getTarget() {
+        World world = remotePosition == null ? null : remotePosition.getWorld();
+        if (world == null || remotePosition.getTileEntity(world) instanceof TileRemoteInterface) {
+            return null;
+        }
+        return remotePosition;
+    }
+
+    /** The same, but only if the block is in the interface's own world */
+    public DimensionalCoords getLocalTarget() {
+        return remotePosition != null && remotePosition.inWorld(worldObj) ? getTarget() : null;
+    }
+
     public Object getUpgradeImplementation(Class<?> cls) {
         return getUpgradeImplementation(cls, -1);
     }
 
     public Object getUpgradeImplementation(Class<?> cls, int upgradeType) {
-        if (remotePosition == null) {
+        DimensionalCoords target = getTarget();
+        if (target == null) {
             return null;
         }
 
-        if (!remotePosition.blockExists()) {
+        if (!target.blockExists()) {
             return null;
         }
 
-        TileEntity remote = remotePosition.getTileEntity();
+        TileEntity remote = target.getTileEntity();
 
         if (remote != null) {
             if (!(cls.isInstance(remote))) {
                 return null;
             }
         } else {
-            if (!(cls.isInstance(remotePosition.getBlock()))) {
+            if (!(cls.isInstance(target.getBlock()))) {
                 return null;
             }
         }
@@ -401,22 +422,23 @@ public class TileRemoteInterface extends TileIOCore
     }
 
     public Object getTransferImplementation(Class<?> cls, boolean requiresChip) {
-        if (remotePosition == null) {
+        DimensionalCoords target = getTarget();
+        if (target == null) {
             return null;
         }
 
-        if (!remotePosition.blockExists()) {
+        if (!target.blockExists()) {
             return null;
         }
 
-        TileEntity remote = remotePosition.getTileEntity();
+        TileEntity remote = target.getTileEntity();
 
         if (remote != null) {
             if (!(cls.isInstance(remote))) {
                 return null;
             }
         } else {
-            if (!(cls.isInstance(remotePosition.getBlock()))) {
+            if (!(cls.isInstance(target.getBlock()))) {
                 return null;
             }
         }
